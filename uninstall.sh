@@ -27,6 +27,13 @@ rm -f "${IBUS_COMPONENT}"
 rm -rf "${IBUS_ENGINE_DIR}"
 rm -f "${HOME}/.config/autostart/amharic-ibus-register.desktop"
 
+SYSTEM_COMPONENT="/usr/share/ibus/component/amharic.xml"
+if [[ -f "${SYSTEM_COMPONENT}" ]]; then
+  echo "==> Removing ${SYSTEM_COMPONENT} and rebuilding system cache (sudo)"
+  sudo rm -f "${SYSTEM_COMPONENT}" && sudo ibus write-cache --system 2>/dev/null \
+    || echo "    Warning: remove it manually: sudo rm ${SYSTEM_COMPONENT} && sudo ibus write-cache --system"
+fi
+
 # Drop from GNOME input sources if present
 if command -v gsettings >/dev/null 2>&1 \
   && gsettings list-schemas 2>/dev/null | grep -qx 'org.gnome.desktop.input-sources'; then

@@ -146,8 +146,9 @@ Changes apply the next time a text field gets focus — no IBus restart.
 | `~/.local/share/ibus/component/amharic.xml` | IBus component |
 | `~/.config/amharic-ibus/config.json` | User options |
 | `~/.config/autostart/amharic-ibus-register.desktop` | Re-register on login |
+| `/usr/share/ibus/component/amharic.xml` | Only when `/var/cache/ibus/bus/registry` exists (e.g. Fedora) |
 
-Nothing is written under `/usr` — fully reversible with `./uninstall.sh`.
+Distros that ship a system IBus cache (Fedora does) make `ibus-daemon` ignore user components, so the installer copies the component descriptor to `/usr/share/ibus/component` with `sudo` and rebuilds the system cache. The engine itself stays in `~/.local`. Everything is reversible with `./uninstall.sh`.
 
 ---
 
@@ -188,6 +189,7 @@ config/
 
 | Symptom | Fix |
 |---------|-----|
+| Engine not listed on Fedora | Re-run `./install.sh` and enter your sudo password (installs the system component) |
 | Engine missing after reboot | `python3 ~/.local/share/ibus/engine/amharic/register_component.py` |
 | Super+Space does nothing | Re-run `./install.sh` (resets IBus hotkey grabs + GNOME binding) |
 | Only Latin while “Amharic” selected | You may have the XKB **Amharic** layout — switch to **Amharic Phonetic** |

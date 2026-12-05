@@ -13,6 +13,8 @@ IBUS_ENGINE_DIR="${HOME}/.local/share/ibus/engine/amharic"
 CONFIG_DIR="${HOME}/.config/amharic-ibus"
 CONFIG_FILE="${CONFIG_DIR}/config.json"
 ENGINE_EXEC="${IBUS_ENGINE_DIR}/amharic_engine.py"
+SYSTEM_COMPONENT="/usr/share/ibus/component/amharic.xml"
+SYSTEM_CACHE="/var/cache/ibus/bus/registry"
 VERSION="1.1.0"
 
 usage() {
@@ -54,6 +56,11 @@ status_cmd() {
     echo "    component: present"
   else
     echo "    component: missing"
+  fi
+  if [[ -f "${SYSTEM_COMPONENT}" ]]; then
+    echo "    system:   ${SYSTEM_COMPONENT}"
+  elif [[ -f "${SYSTEM_CACHE}" ]]; then
+    echo "    system:   missing (needed: ${SYSTEM_CACHE} exists — run ./install.sh)"
   fi
   if [[ -f "${CONFIG_FILE}" ]]; then
     echo "    config:   ${CONFIG_FILE}"
@@ -123,6 +130,27 @@ sed \
   -e "s|@PYTHON@|$(command -v python3)|g" \
   -e "s|<version>.*</version>|<version>${VERSION}</version>|" \
   "${COMPONENT_SRC}" > "${IBUS_COMPONENT_DIR}/amharic.xml"
+
+# ibus-daemon trusts a valid system cache (/var/cache/ibus) over the user cache
+# and never scans ~/.local itself. Distros that ship one (Fedora) therefore
+# need the component in the system directory — the engine stays in ~/.local.
+if [[ -f "${SYSTEM_CACHE}" ]]; then
+  if cmp -s "${IBUS_COMPONENT_DIR}/amharic.xml" "${SYSTEM_COMPONENT}"; then
+    echo "==> System component up to date (${SYSTEM_COMPONENT})"
+  else
+    echo "==> System IBus cache found (${SYSTEM_CACHE})"
+    echo "    IBus ignores user components while it exists — installing"
+    echo "    ${SYSTEM_COMPONENT} and rebuilding the system cache (sudo)"
+    if sudo install -m 644 "${IBUS_COMPONENT_DIR}/amharic.xml" "${SYSTEM_COMPONENT}" \
+      && sudo ibus write-cache --system 2>/dev/null; then
+      echo "    done"
+    else
+      echo "    Warning: could not install system-wide. Run manually:"
+      echo "      sudo install -m 644 ${IBUS_COMPONENT_DIR}/amharic.xml ${SYSTEM_COMPONENT}"
+      echo "      sudo ibus write-cache --system && ibus restart"
+    fi
+  fi
+fi
 
 if [[ ! -f "${CONFIG_FILE}" ]]; then
   echo "==> Seeding ${CONFIG_FILE}"
