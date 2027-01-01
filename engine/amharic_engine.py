@@ -23,15 +23,7 @@ ENGINE_DIR = Path(__file__).resolve().parent
 if str(ENGINE_DIR) not in sys.path:
     sys.path.insert(0, str(ENGINE_DIR))
 
-from composer import (  # noqa: E402
-    CompositionState,
-    EngineOptions,
-    create_initial_state,
-    flush_pending,
-    process_backspace,
-    process_keystroke,
-    set_options,
-)
+from session import SessionOutput, TypingSession  # noqa: E402
 
 LOG = logging.getLogger("amharic-ibus")
 
@@ -107,11 +99,12 @@ def engines_xml() -> str:
 
 
 def keyval_to_char(keyval: int) -> str:
+    """The character a key types, or "" for keys that type none (Delete too)."""
     raw = IBus.keyval_to_unicode(keyval)
-    if isinstance(raw, str):
-        return raw
     if isinstance(raw, int):
-        return chr(raw) if raw else ""
+        raw = chr(raw) if raw else ""
+    if isinstance(raw, str):
+        return raw if raw.isprintable() else ""
     if keyval == IBus.space:
         return " "
     return ""
@@ -137,7 +130,9 @@ class AmharicEngine(IBus.Engine):
                 connection=bus.get_connection(),
                 object_path=object_path,
             )
-        self._composer = self._new_composer_state()
+        self._session = TypingSession(
+            punctuation_mapping=bool(_CONFIG.config.get("punctuation_mapping", True))
+        )
         self._client = ""
         # Wayland/terminals often deliver Super+Space without SUPER_MASK on Space.
         # Track Super ourselves so we never eat the switch shortcut.
@@ -157,19 +152,10 @@ class AmharicEngine(IBus.Engine):
         self._leave_timeout_id: int | None = None
         self._super_down_at: float | None = None
 
-    def _new_composer_state(self) -> CompositionState:
-        cfg = _CONFIG.config
-        return create_initial_state(
-            options=EngineOptions(
-                punctuation_mapping=bool(cfg.get("punctuation_mapping", True)),
-            )
-        )
-
     def _apply_config(self) -> None:
         cfg = _CONFIG.maybe_reload()
-        self._composer = set_options(
-            self._composer,
-            punctuation_mapping=bool(cfg.get("punctuation_mapping", True)),
+        self._session.set_punctuation_mapping(
+            bool(cfg.get("punctuation_mapping", True))
         )
 
     def do_enable(self):  # noqa: N802
@@ -258,22 +244,13 @@ class AmharicEngine(IBus.Engine):
             text, len(preview), True, IBus.PreeditFocusMode.COMMIT
         )
 
-    def _sync(self, before_committed: str) -> None:
-        new_committed = self._composer.committed
-        if new_committed.startswith(before_committed):
-            delta = new_committed[len(before_committed) :]
-        else:
-            delta = new_committed
-        if delta:
-            self._commit_string(delta)
-        self._update_preedit(self._composer.preview)
+    def _sync(self, out: SessionOutput) -> None:
+        self._commit_string(out.insert)
+        self._update_preedit(out.marked)
 
     def _flush_commit_reset(self) -> None:
-        before = self._composer.committed
-        self._composer = flush_pending(self._composer)
-        self._sync(before)
+        self._commit_string(self._session.finish().insert)
         self._clear_preedit()
-        self._composer = self._new_composer_state()
 
     def do_process_key_event(self, keyval, keycode, state):  # noqa: N802
         try:
@@ -459,7 +436,7 @@ class AmharicEngine(IBus.Engine):
             if not is_release and (
                 keyval in (IBus.Control_L, IBus.Control_R, IBus.Alt_L, IBus.Alt_R)
             ):
-                if self._composer.pending_latin or self._composer.preview:
+                if self._session.is_composing:
                     self._flush_commit_reset()
             return False
 
@@ -473,7 +450,7 @@ class AmharicEngine(IBus.Engine):
             IBus.space,
             IBus.KEY_space,
         ):
-            if self._composer.pending_latin or self._composer.preview:
+            if self._session.is_composing:
                 self._flush_commit_reset()
             self._handle_super_space_switch()
             return False
@@ -482,7 +459,7 @@ class AmharicEngine(IBus.Engine):
         if self._super_chord_active(state) or (
             state & IBus.ModifierType.SUPER_MASK
         ):
-            if self._composer.pending_latin or self._composer.preview:
+            if self._session.is_composing:
                 self._flush_commit_reset()
             return False
 
@@ -508,7 +485,7 @@ class AmharicEngine(IBus.Engine):
             or self._alt_down
             or self._has_passthrough_modifier(state)
         ):
-            if self._composer.pending_latin or self._composer.preview:
+            if self._session.is_composing:
                 self._flush_commit_reset()
             return False
 
@@ -523,24 +500,17 @@ class AmharicEngine(IBus.Engine):
         ):
             return False
 
-        if keyval == IBus.BackSpace:
-            if self._composer.pending_latin or self._composer.preview:
-                before = self._composer.committed
-                self._composer = process_backspace(self._composer)
-                self._sync(before)
-                return True
-            return False
-
-        if keyval == IBus.Escape:
-            if self._composer.pending_latin or self._composer.preview:
-                before = self._composer.committed
-                self._composer = process_backspace(self._composer)
-                self._sync(before)
-                return True
-            return False
+        if keyval in (IBus.BackSpace, IBus.Escape):
+            if keyval == IBus.BackSpace:
+                out = self._session.backspace()
+            else:
+                out = self._session.escape()
+            if out.handled:
+                self._sync(out)
+            return out.handled
 
         if keyval in (IBus.Return, IBus.KP_Enter, IBus.Tab):
-            if self._composer.pending_latin or self._composer.preview:
+            if self._session.is_composing:
                 self._flush_commit_reset()
             return False
 
@@ -548,15 +518,14 @@ class AmharicEngine(IBus.Engine):
         if not ch:
             return False
 
-        before = self._composer.committed
-        self._composer = process_keystroke(self._composer, ch)
-        self._sync(before)
+        out = self._session.character(ch)
+        self._sync(out)
         LOG.info(
             "handled %r -> committed=%r preview=%r pending=%r",
             ch,
-            self._composer.committed,
-            self._composer.preview,
-            self._composer.pending_latin,
+            out.insert,
+            out.marked,
+            self._session.state.pending_latin,
         )
         return True
 

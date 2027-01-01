@@ -1,6 +1,6 @@
 [project]
 name = "amharic-ibus"
-version = "1.2.0"
+version = "1.2.1"
 description = "Amharic phonetic input for Linux (IBus) and macOS (SERA / GFF)"
 readme = "README.md"
 license = { text = "MIT" }
