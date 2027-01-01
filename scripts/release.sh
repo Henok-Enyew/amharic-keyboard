@@ -19,7 +19,11 @@ DIST="$(mktemp -d)"
 git archive --format=tar.gz --prefix=amharic-keyboard/ -o "${DIST}/amharic-keyboard-linux.tar.gz" HEAD
 mkdir "${DIST}/AmharicPhonetic-macOS"
 cp -R macos/build/AmharicPhonetic.app macos/install.sh macos/uninstall.sh "${DIST}/AmharicPhonetic-macOS/"
-(cd "${DIST}" && ditto -c -k --keepParent AmharicPhonetic-macOS AmharicPhonetic-macOS.zip)
+# No extended attributes: unzip would write them into the app as ._ files and break its signature.
+(cd "${DIST}" && ditto -c -k --norsrc --noextattr --noacl --keepParent AmharicPhonetic-macOS AmharicPhonetic-macOS.zip)
+mkdir "${DIST}/check"
+unzip -q "${DIST}/AmharicPhonetic-macOS.zip" -d "${DIST}/check"
+codesign --verify --deep --strict "${DIST}/check/AmharicPhonetic-macOS/AmharicPhonetic.app"
 
 gh release create "${TAG}" --target "$(git rev-parse HEAD)" \
   --title "Amharic Phonetic ${TAG#v}" \
