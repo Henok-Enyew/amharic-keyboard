@@ -1,8 +1,10 @@
 # Amharic Phonetic
 
-**System-wide Amharic (አማርኛ) input for Linux** — type Latin letters, get Fidel, in every app.
+[![Downloads](https://img.shields.io/github/downloads/Henok-Enyew/amharic-keyboard/total?label=Downloads&color=0f6e56&style=for-the-badge)](https://github.com/Henok-Enyew/amharic-keyboard/releases/latest)
 
-SERA / GFF phonetic rules · Live underlined preedit · Works with GNOME (and other IBus desktops) · User-level install, no root for the engine
+**System-wide Amharic (አማርኛ) input for Linux and macOS** — type Latin letters, get Fidel, in every app.
+
+SERA / GFF phonetic rules · Live underlined preedit · Works with GNOME (and other IBus desktops) and macOS · User-level install, no root for the engine
 
 ```
 selam   →  ሰላም
@@ -14,27 +16,29 @@ kremt   →  ክረምት
 
 ## Install
 
+### Linux
+
 **One-time packages** (pick your distro), then the installer:
 
 <table>
 <tr><td><b>Fedora / RHEL</b></td><td>
 
 ```bash
-sudo dnf install ibus python3-gobject git
+sudo dnf install ibus python3-gobject
 ```
 
 </td></tr>
 <tr><td><b>Ubuntu / Debian</b></td><td>
 
 ```bash
-sudo apt install ibus python3-gi gir1.2-ibus-1.0 git
+sudo apt install ibus python3-gi gir1.2-ibus-1.0
 ```
 
 </td></tr>
 <tr><td><b>Arch</b></td><td>
 
 ```bash
-sudo pacman -S ibus python-gobject git
+sudo pacman -S ibus python-gobject
 ```
 
 </td></tr>
@@ -43,13 +47,12 @@ sudo pacman -S ibus python-gobject git
 **Install the engine** (current user only — no sudo):
 
 ```bash
-git clone https://github.com/Henok-Enyew/amharic-keyboard.git
+curl -L https://github.com/Henok-Enyew/amharic-keyboard/releases/latest/download/amharic-keyboard-linux.tar.gz | tar xz
 cd amharic-keyboard
-chmod +x install.sh uninstall.sh
 ./install.sh
 ```
 
-Already cloned? Re-run `./install.sh` anytime to upgrade in place.
+To upgrade, run the same three lines again.
 
 Check status later:
 
@@ -57,7 +60,7 @@ Check status later:
 ./install.sh --status
 ```
 
-### GNOME (Fedora Workstation, etc.)
+#### GNOME (Fedora Workstation, etc.)
 
 The installer:
 
@@ -74,7 +77,7 @@ Then:
 > In **Settings → Keyboard → Input Sources → +**, open the **Amharic** language, then choose **Amharic Phonetic** (IBus).  
 > Do **not** pick the plain **Amharic** XKB layout — that is a different keyboard.
 
-### After reboot
+#### After reboot
 
 A small autostart entry re-registers the engine with IBus. If it ever goes missing:
 
@@ -83,11 +86,29 @@ python3 ~/.local/share/ibus/engine/amharic/register_component.py
 ./install.sh --status
 ```
 
-### KDE Plasma / other IBus desktops
+#### KDE Plasma / other IBus desktops
 
 1. Run `./install.sh`  
 2. Set **IBus** as the input method framework in System Settings  
 3. Add **Amharic Phonetic** and use your desktop’s input-source shortcut  
+
+### macOS
+
+macOS 13 or later, Apple silicon or Intel. No sudo.
+
+```bash
+curl -LO https://github.com/Henok-Enyew/amharic-keyboard/releases/latest/download/AmharicPhonetic-macOS.zip
+unzip -q AmharicPhonetic-macOS.zip
+./AmharicPhonetic-macOS/install.sh
+```
+
+Then:
+
+1. Click any text field  
+2. Pick **Amharic Phonetic** from the input menu in the menu bar, or press **Control+Space**  
+3. Type `selam` → **ሰላም**
+
+If it isn't in the input menu, open **System Settings → Keyboard → Text Input → Edit**, click **+**, choose **Amharic**, then **Amharic Phonetic**. To upgrade, run the same three lines again.
 
 ---
 
@@ -96,6 +117,12 @@ python3 ~/.local/share/ibus/engine/amharic/register_component.py
 ```bash
 ./uninstall.sh          # keep ~/.config/amharic-ibus
 ./uninstall.sh --purge  # remove config too
+```
+
+On macOS:
+
+```bash
+./AmharicPhonetic-macOS/uninstall.sh
 ```
 
 ---
@@ -119,7 +146,7 @@ python3 ~/.local/share/ibus/engine/amharic/register_component.py
 - Punctuation (optional): `.` → ። · `,` → ፣ · `;` → ፤ (double-tap for Latin)
 - **Canonical SERA:** bare consonant = 6th order — `kremt` → ክረምት, `kiremiti` → ኪረሚቲ
 
-Switch back to English with **Super+Space**. Ctrl shortcuts (copy/paste, etc.) pass through.
+Switch back to English with **Super+Space** on Linux, or **Control+Space** on macOS. Ctrl shortcuts (copy/paste, etc.) pass through.
 
 ---
 
@@ -134,7 +161,7 @@ Switch back to English with **Super+Space**. Ctrl shortcuts (copy/paste, etc.) p
 }
 ```
 
-Changes apply the next time a text field gets focus — no IBus restart.
+Changes apply the next time a text field gets focus — no IBus restart. macOS reads the same file if you create it.
 
 ---
 
@@ -147,6 +174,7 @@ Changes apply the next time a text field gets focus — no IBus restart.
 | `~/.config/amharic-ibus/config.json` | User options |
 | `~/.config/autostart/amharic-ibus-register.desktop` | Re-register on login |
 | `/usr/share/ibus/component/amharic.xml` | Only when `/var/cache/ibus/bus/registry` exists (e.g. Fedora) |
+| `~/Library/Input Methods/AmharicPhonetic.app` | macOS input method |
 
 Distros that ship a system IBus cache (Fedora does) make `ibus-daemon` ignore user components, so the installer copies the component descriptor to `/usr/share/ibus/component` with `sudo` and rebuilds the system cache. The engine itself stays in `~/.local`. Everything is reversible with `./uninstall.sh`.
 
@@ -157,6 +185,7 @@ Distros that ship a system IBus cache (Fedora does) make `ibus-daemon` ignore us
 - Linux with **IBus** 1.5.x  
 - **Python 3.10+** with **PyGObject** IBus bindings  
 - Tested on **Fedora 43 · GNOME 49 · Wayland**  
+- **macOS 13** or later (Apple silicon or Intel)  
 
 ---
 
@@ -168,6 +197,16 @@ Composer is pure Python (no IBus import) — easy to test:
 python3 -m pip install pytest
 python3 -m pytest
 ```
+
+The macOS input method is a Swift port of the composer that reads the same rules:
+
+```bash
+macos/test.sh      # checks the Swift port against composer.py
+macos/build.sh     # builds macos/build/AmharicPhonetic.app
+macos/install.sh   # builds if needed, installs, adds it to the input menu
+```
+
+Releases: `scripts/release.sh v1.2.1` on a Mac tests, builds and publishes both downloads.
 
 Rule table: `engine/rules.json` (SERA/GFF). Companion web keyboard (same rules) lives alongside this project when developed together.
 
@@ -181,6 +220,9 @@ component/
   amharic.xml.in      # template (paths filled by install.sh)
 config/
   default_config.json
+macos/
+  Sources/            # Swift input method (InputMethodKit)
+  build.sh  install.sh  uninstall.sh  test.sh
 ```
 
 ---
@@ -194,6 +236,7 @@ config/
 | Super+Space does nothing | Re-run `./install.sh` (resets IBus hotkey grabs + GNOME binding) |
 | Only Latin while “Amharic” selected | You may have the XKB **Amharic** layout — switch to **Amharic Phonetic** |
 | `install.sh` says missing deps | Install packages from the table above, then retry |
+| Not in the macOS input menu | **System Settings → Keyboard → Text Input → Edit → +**, choose **Amharic**, then **Amharic Phonetic**. Log out and back in if it isn't listed |
 
 ```bash
 ./install.sh --status

@@ -15,7 +15,7 @@ CONFIG_FILE="${CONFIG_DIR}/config.json"
 ENGINE_EXEC="${IBUS_ENGINE_DIR}/amharic_engine.py"
 SYSTEM_COMPONENT="/usr/share/ibus/component/amharic.xml"
 SYSTEM_CACHE="/var/cache/ibus/bus/registry"
-VERSION="1.1.0"
+VERSION="1.2.0"
 
 usage() {
   cat <<EOF
